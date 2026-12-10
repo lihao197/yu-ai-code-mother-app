@@ -1,4 +1,4 @@
-package com.lcp.yuaicodemother.model.dto;
+package com.lcp.yuaicodemother.model.dto.user;
 
 import lombok.Data;
 

@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import com.lcp.yuaicodemother.constants.UserConstants;
 import com.lcp.yuaicodemother.exception.ErrorCode;
 import com.lcp.yuaicodemother.exception.ThrowUtils;
-import com.lcp.yuaicodemother.model.dto.UserQueryRequest;
+import com.lcp.yuaicodemother.model.dto.user.UserQueryRequest;
 import com.lcp.yuaicodemother.model.entity.User;
 import com.lcp.yuaicodemother.mapper.LcpUserMapper;
 import com.lcp.yuaicodemother.model.enums.UserRoleEnum;

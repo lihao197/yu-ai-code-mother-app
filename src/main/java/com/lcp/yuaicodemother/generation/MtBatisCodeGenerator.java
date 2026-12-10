@@ -12,7 +12,7 @@ import java.util.Map;
 
 public class MtBatisCodeGenerator {
 
-    public static final String[] TABLE_NAMES = {"user"};
+    public static final String[] TABLE_NAMES = {"app"};
 
     public static void main(String[] args) {
         // 通过读取配置文件来获取数据源信息

@@ -3,7 +3,7 @@ package com.lcp.yuaicodemother.service;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
 import jakarta.servlet.http.HttpServletRequest;
-import com.lcp.yuaicodemother.model.dto.UserQueryRequest;
+import com.lcp.yuaicodemother.model.dto.user.UserQueryRequest;
 import com.lcp.yuaicodemother.model.entity.User;
 import com.lcp.yuaicodemother.model.vo.LoginUserVO;
 import com.lcp.yuaicodemother.model.vo.UserVO;

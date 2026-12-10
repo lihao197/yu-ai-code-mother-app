@@ -1,7 +1,7 @@
 package com.lcp.yuaicodemother.controller;
 
 import cn.hutool.core.bean.BeanUtil;
-import com.lcp.yuaicodemother.model.dto.*;
+import com.lcp.yuaicodemother.model.dto.user.*;
 import com.mybatisflex.core.paginate.Page;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,7 +13,6 @@ import com.lcp.yuaicodemother.constants.UserConstants;
 import com.lcp.yuaicodemother.exception.BusinessException;
 import com.lcp.yuaicodemother.exception.ErrorCode;
 import com.lcp.yuaicodemother.exception.ThrowUtils;
-import com.lcp.yuaicodemother.model.dto.*;
 import com.lcp.yuaicodemother.model.vo.LoginUserVO;
 import com.lcp.yuaicodemother.model.vo.UserVO;
 import org.springframework.web.bind.annotation.GetMapping;
