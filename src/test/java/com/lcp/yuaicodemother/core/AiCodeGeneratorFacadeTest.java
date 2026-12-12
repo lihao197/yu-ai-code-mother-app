@@ -11,8 +11,6 @@ import reactor.core.publisher.Flux;
 import java.io.File;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 @SpringBootTest
 @Slf4j
 class AiCodeGeneratorFacadeTest {
@@ -23,14 +21,14 @@ class AiCodeGeneratorFacadeTest {
     @Test
     public void testGenerateCode() {
         String msg = "帮我生成一个个人主页，三年ZTE程序员，喜欢打篮球，旅行，记录生活。目前在学习AI应用，用的是鱼皮的。不超过20行。";
-        File file = aiCodeGeneratorFacade.generateAndSaveFileCode(msg, CodeGenTypeEnum.MULTI_FILE);
+        File file = aiCodeGeneratorFacade.generateAndSaveFileCode(msg, CodeGenTypeEnum.MULTI_FILE, "1");
         Assertions.assertNotNull(file);
     }
 
     @Test
     public void testGenerateCodeStream() {
         String msg = "帮我生成一个登录个人主页界面，三年ZTE程序员，喜欢打篮球，旅行，记录生活。目前在学习AI应用，用的是鱼皮的。不超过50行。";
-        Flux<String> codeStream = aiCodeGeneratorFacade.generateAndSaveCodeStream(msg, CodeGenTypeEnum.HTML);
+        Flux<String> codeStream = aiCodeGeneratorFacade.generateAndSaveCodeStream(msg, CodeGenTypeEnum.HTML,"2");
         List<String> list = codeStream.collectList().block();
 
         Assertions.assertNotNull(list);

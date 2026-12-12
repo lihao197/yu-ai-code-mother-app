@@ -2,6 +2,7 @@ package com.lcp.yuaicodemother.controller;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONUtil;
 import com.lcp.yuaicodemother.annotation.AuthCheck;
 import com.lcp.yuaicodemother.common.BaseResponse;
 import com.lcp.yuaicodemother.common.DeleteRequest;
@@ -11,10 +12,7 @@ import com.lcp.yuaicodemother.constants.UserConstants;
 import com.lcp.yuaicodemother.exception.BusinessException;
 import com.lcp.yuaicodemother.exception.ErrorCode;
 import com.lcp.yuaicodemother.exception.ThrowUtils;
-import com.lcp.yuaicodemother.model.dto.app.AppAddRequest;
-import com.lcp.yuaicodemother.model.dto.app.AppAdminUpdateRequest;
-import com.lcp.yuaicodemother.model.dto.app.AppQueryRequest;
-import com.lcp.yuaicodemother.model.dto.app.AppUpdateRequest;
+import com.lcp.yuaicodemother.model.dto.app.*;
 import com.lcp.yuaicodemother.model.entity.App;
 import com.lcp.yuaicodemother.model.entity.User;
 import com.lcp.yuaicodemother.model.enums.CodeGenTypeEnum;
@@ -25,14 +23,16 @@ import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 应用 控制层。
@@ -48,6 +48,48 @@ public class AppController {
 
     @Resource
     private UserService userService;
+
+    /**
+     * 处理代码生成的聊天请求，使用Server-Sent Events(SSE)返回流式响应
+     *
+     * @param appId 应用ID，用于标识当前对话的应用
+     * @param message 用户输入的消息内容
+     * @param request HTTP请求对象，用于获取登录用户信息
+     * @return 返回一个Flux<String>流，用于流式输出生成的代码
+     */
+    @GetMapping(value = "/chat/gen/code", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<String>> chatGen(@RequestParam Long appId, @RequestParam(required = false) String message, HttpServletRequest request) {
+        // 校验参数
+        ThrowUtils.throwIf(StrUtil.isBlank(message), ErrorCode.PARAMS_ERROR,"message 不能是空的哦~");
+        ThrowUtils.throwIf(null == appId || appId <= 0, ErrorCode.PARAMS_ERROR,"appId 不能为空");
+        // 获取登录用户
+        User loginUser = userService.getLoginUser(request);
+        Flux<String> stringFlux = appService.chatToGen(message, loginUser, String.valueOf(appId));
+        // 防止前端获取时，丢失空格内容，这里进行封装
+        return stringFlux
+                .map(chunk -> {
+            Map<String,String> wrapper = Map.of("d",chunk);
+            String jsonStr = JSONUtil.toJsonStr(wrapper);
+            return ServerSentEvent
+                    .<String>builder()
+                    .data(jsonStr)
+                    .build();
+                })
+                //  这里新增一个done事件，来区分正常结束和异常中断，给前端做区分。
+                // concatWith 拼接一个事件
+                .concatWith(Mono.just(
+                        // 发送结束事件
+                        ServerSentEvent.<String>builder()
+                                .event("done")
+                                .data("")
+                                .build()));
+    }
+
+    @GetMapping(value = "/test-sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<String> testSse() {
+        return Flux.just("Hello ", "World ", "From ", "cURL!")
+                .delayElements(Duration.ofSeconds(1)); // 每秒吐一个词，模拟大模型
+    }
 
     /**
      * 创建应用（须填写 initPrompt）
@@ -224,5 +266,14 @@ public class AppController {
         App app = appService.getById(id);
         ThrowUtils.throwIf(app == null, ErrorCode.NOT_FOUND_ERROR);
         return ResultUtils.success(appService.getAppVO(app));
+    }
+
+    @PostMapping("/deploy")
+    public BaseResponse<?> deployApp(@RequestBody AppDeployRequest appDeployRequest, HttpServletRequest request) {
+        // 校验参数
+        ThrowUtils.throwIf(appDeployRequest == null || appDeployRequest.getAppId() == null, ErrorCode.PARAMS_ERROR, "参数不能为空");
+        User loginUser = userService.getLoginUser(request);
+        String deployPath = appService.deployApp(loginUser,appDeployRequest.getAppId());
+        return ResultUtils.success(deployPath);
     }
 }

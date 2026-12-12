@@ -95,16 +95,17 @@ public class UserServiceImpl extends ServiceImpl<LcpUserMapper, User>  implement
         queryWrapper.eq("isDelete", 0);
         User user = this.mapper.selectOneByQuery(queryWrapper);
         throwIf(user == null, ErrorCode.PARAMS_ERROR, "用户不存在或密码错误");
+        LoginUserVO loginUserVO = this.getLoginUserVO(user);
         // 记录用户登录态
         // 获取request中的Session存储，然后设置一个属性，user。即给当前的session开辟了一个存储数据的地方。
-        request.getSession().setAttribute(UserConstants.USER_LOGIN_STATE,user);
-        return this.getLoginUserVO(user);
+        request.getSession().setAttribute(UserConstants.USER_LOGIN_STATE, loginUserVO);
+        return loginUserVO;
     }
 
     @Override
     public User getLoginUser(HttpServletRequest request) {
         // 判断用户是否登录
-        User userObj = (User) request.getSession().getAttribute(UserConstants.USER_LOGIN_STATE);
+        LoginUserVO userObj = (LoginUserVO) request.getSession().getAttribute(UserConstants.USER_LOGIN_STATE);
         throwIf(userObj == null || userObj.getId() == null, ErrorCode.NOT_LOGIN_ERROR, "用户未登录");
         // 从数据库查询当前用户信息
         User currentUser = this.getById(userObj.getId());
@@ -115,7 +116,7 @@ public class UserServiceImpl extends ServiceImpl<LcpUserMapper, User>  implement
     @Override
     public boolean userLogout(HttpServletRequest request) {
         // 判断用户是否登录
-        User userObj = (User) request.getSession().getAttribute(UserConstants.USER_LOGIN_STATE);
+        LoginUserVO userObj = (LoginUserVO) request.getSession().getAttribute(UserConstants.USER_LOGIN_STATE);
         throwIf(userObj == null || userObj.getId() == null, ErrorCode.OPERATION_ERROR, "用户未登录");
         // 移除Session中的登录态
         request.getSession().removeAttribute(UserConstants.USER_LOGIN_STATE);

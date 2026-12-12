@@ -52,7 +52,7 @@ public class UserController {
      * 用户登录接口
      * @param userLoginRequest
      * @param httpServletRequest
-     * @return
+     * @return BaseResponse<LoginUserVO>
      */
     @PostMapping("/login")
     public BaseResponse<LoginUserVO> login(@RequestBody UserLoginRequest userLoginRequest, HttpServletRequest httpServletRequest){
@@ -158,13 +158,17 @@ public class UserController {
      * 更新用户
      */
     @PostMapping("/update")
-    @AuthCheck(mustRole = UserConstants.ADMIN_ROLE)
-    public BaseResponse<Boolean> updateUser(@RequestBody UserUpdateRequest userUpdateRequest) {
+
+    // @AuthCheck(mustRole = UserConstants.ADMIN_ROLE)
+    public BaseResponse<Boolean> updateUser(@RequestBody UserUpdateRequest userUpdateRequest, HttpServletRequest request) {
         if (userUpdateRequest == null || userUpdateRequest.getId() == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
         User user = new User();
         BeanUtil.copyProperties(userUpdateRequest, user);
+        User loginUser = userService.getLoginUser(request);
+        // 只有管理员或本人才能更新
+        ThrowUtils.throwIf(!loginUser.getUserRole().equals(UserConstants.ADMIN_ROLE) && !loginUser.getId().equals(userUpdateRequest.getId()), ErrorCode.NOT_AUTH_ERROR, "无权限");
         boolean result = userService.updateById(user);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         return ResultUtils.success(true);

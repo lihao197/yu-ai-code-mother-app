@@ -1,8 +1,8 @@
 package com.lcp.yuaicodemother.core.saver;
 
 import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
+import com.lcp.yuaicodemother.constants.AppConstant;
 import com.lcp.yuaicodemother.exception.ErrorCode;
 import com.lcp.yuaicodemother.exception.ThrowUtils;
 import com.lcp.yuaicodemother.model.enums.CodeGenTypeEnum;
@@ -20,12 +20,11 @@ import java.nio.charset.StandardCharsets;
 public abstract class CodeFileSaverTemplate<T> {
 
 
-    private static final String FILE_SAVE_ROOT_DIR = System.getProperty("user.dir") + "/tmp/code_output";
+    private static final String FILE_SAVE_ROOT_DIR = AppConstant.CODE_GENERATE_ROOT_DIR;
 
     /**
      * 保存对象到文件的方法
      * @param result 需要保存的对象
-     * @return 返回保存后的文件对象
      */
     protected abstract void saveFile(T result, String dir);
 
@@ -34,11 +33,11 @@ public abstract class CodeFileSaverTemplate<T> {
      * @param result
      * @return File
      */
-    public final File saveCode(T result){
+    public final File saveCode(T result, String appId){
         // 1.验证参数
         validateParam(result);
         // 2.构建文件唯一路径
-        String baseDirPath = getUniquePath();
+        String baseDirPath = getUniquePath(appId);
         // 3.调用子类方法，保存文件
         saveFile(result, baseDirPath);
         // 4.返回文件对象
@@ -57,9 +56,9 @@ public abstract class CodeFileSaverTemplate<T> {
     }
 
     // 生成文件类型 + 雪花算法
-    protected String getUniquePath() {
+    protected String getUniquePath(String appId) {
         String bizType = getCodeType().getValue();
-        String uniqueDirName = StrUtil.format("{}_{}", bizType, IdUtil.getSnowflake().nextIdStr());
+        String uniqueDirName = StrUtil.format("{}_{}", bizType,appId);
         String dirPath = FILE_SAVE_ROOT_DIR + File.separator + uniqueDirName;
         // 创建文件目录
         FileUtil.mkdir(dirPath);
