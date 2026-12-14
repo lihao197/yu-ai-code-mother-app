@@ -32,18 +32,20 @@
               <!-- 3. 悬浮弹出的菜单内容 -->
               <template #overlay>
                 <a-menu @click="handleUserMenuClick">
-                  <a-menu-item key="profile"> 我的主页 </a-menu-item>
-                  <a-menu-item key="message"> 消息 </a-menu-item>
+                  <a-menu-item key="profile"> 我的应用 </a-menu-item>
+                  <a-menu-item
+                    v-if="loginUserStore.loginUser.userRole === 'admin'"
+                    key="appManage"
+                  >
+                    应用管理
+                  </a-menu-item>
                   <a-menu-item
                     v-if="loginUserStore.loginUser.userRole === 'admin'"
                     key="userManage"
                   >
                     用户管理
                   </a-menu-item>
-                  <a-menu-item @click="doLogout">
-                    <LogoutOutlined key="logout">退出登录</LogoutOutlined>
-                  </a-menu-item>
-                  <!--                  <a-menu-item key="logout"> 退出登录 </a-menu-item>-->
+                  <a-menu-item key="logout">退出登录</a-menu-item>
                   <!-- 加一条分割线区分普通操作和注销 -->
                   <a-menu-divider />
                   <a-menu-item key="deregister" danger> 注销 </a-menu-item>
@@ -63,12 +65,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, h, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { type MenuProps, message, Modal } from 'ant-design-vue'
 import { deregisterUser, getCurrentUser, logout } from '@/api/userController.ts'
 import { useLoginUserStore } from '@/stores/loginUser.ts'
-import { LogoutOutlined } from '@ant-design/icons-vue'
 
 const router = useRouter()
 // 点击登录跳转登录页面
@@ -96,14 +97,14 @@ const originItems = [
     title: '首页',
   },
   {
+    key: '/admin/appmanage',
+    label: '应用管理',
+    title: '应用管理',
+  },
+  {
     key: '/admin/usermanage',
     label: '用户管理',
     title: '用户管理',
-  },
-  {
-    key: 'others',
-    label: h('a', { href: 'https://www.codefather.cn', target: '_blank' }, '编程导航'),
-    title: '编程导航',
   },
 ]
 
@@ -125,7 +126,6 @@ const menuItems = computed<MenuProps['items']>(() => filterMenu(originItems))
 
 // 获取登录用户状态
 const loginUserStore = useLoginUserStore()
-console.log('loginUser:', loginUserStore.loginUser)
 
 // 处理菜单点击
 const handleHeaderMenuClick: MenuProps['onClick'] = (e) => {
@@ -137,30 +137,14 @@ const handleHeaderMenuClick: MenuProps['onClick'] = (e) => {
   }
 }
 
-const doLogout = async () => {
-  const res = await logout()
-
-  if (res.data.code === 0) {
-    loginUserStore.setLoginUser({
-      userName: '未登录',
-    })
-    message.success('退出登录成功')
-    router.push('/user/login')
-  } else {
-    message.error(res.data.message + '退出登录失败！')
-  }
-}
-
 // 处理菜单点击事件
 const handleUserMenuClick = ({ key }: { key: string }) => {
   if (key === 'profile') {
-    // 跳转到个人主页（假设路由是 /user/profile）
-    router.push('/user/profile')
-  } else if (key === 'message') {
-    // 跳转到消息页
-    router.push('/user/message')
+    router.push('/')
+  } else if (key === 'appManage') {
+    router.push('/admin/appmanage')
   } else if (key === 'userManage') {
-    router.push('/admin/usermanage') // 假设你的路由配置叫这个
+    router.push('/admin/usermanage')
   } else if (key === 'logout') {
     // 注销逻辑：弹窗确认 -> 清空状态 -> 跳转
     Modal.confirm({
@@ -214,6 +198,7 @@ const handleUserMenuClick = ({ key }: { key: string }) => {
 .header {
   background: #fff;
   padding: 0 24px;
+  border-bottom: 1px solid #e8ebf2;
 }
 
 .header-left {

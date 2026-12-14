@@ -8,7 +8,7 @@
           rel="noopener noreferrer"
           class="author-link"
         >
-          编程导航原创项目 by 程序员鱼皮
+          codefather原创项目 Copy By 纯膨胀了
         </a>
       </p>
     </div>
@@ -21,13 +21,9 @@
 
 <style scoped>
 .footer {
-  background: #efefef;
+  background: #eef1f6;
   text-align: center;
-  padding: 20px;
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  padding: 16px 20px;
 }
 
 .copyright {

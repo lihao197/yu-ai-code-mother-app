@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { defineStore } from 'pinia'
 import { getCurrentUser } from "@/api/userController.ts"
 
@@ -8,21 +8,26 @@ import { getCurrentUser } from "@/api/userController.ts"
  */
 export const useLoginUserStore = defineStore('loginUser', () => {
   // 要存储的状态的默认值
-  const loginUser = ref<API.LoginUserVO>({
-    userName: '未知某帅哥',
-  })
+  const loginUser = ref<API.LoginUserVO>({})
 
   // 获取登录用户信息
   async function fetchLoginUser() {
-    const res = await getCurrentUser()
-    if (res.data.code === 0 && res.data.data){
-      // 从后端拿过来的数据赋值给前端的loginUer
-      loginUser.value = res.data.data
+    try {
+      const res = await getCurrentUser()
+      if (res.data.code === 0 && res.data.data) {
+        // 从后端拿过来的数据赋值给前端
+        loginUser.value = res.data.data
+        return res.data.data
+      }
+    } catch {
+      // 未登录或网络异常时保留空用户状态，由页面权限逻辑处理
     }
+    loginUser.value = {}
+    return null
   }
 
   // 设置自定义的loginUser 更新登录用户信息
-  async function setLoginUser(newLoginUser:any) {
+  async function setLoginUser(newLoginUser: API.LoginUserVO) {
     loginUser.value = newLoginUser
   }
 

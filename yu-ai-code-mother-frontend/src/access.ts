@@ -18,12 +18,26 @@ router.beforeEach(async (to, from, next) => {
     firstFetchLoginUser = false
   }
   const toUrl = to.fullPath
-  if (toUrl.startsWith('/admin')) {
+  const requiresAuth = Boolean(to.meta.requiresAuth)
+  const requiresAdmin = Boolean(to.meta.requiresAdmin) || toUrl.startsWith('/admin')
+
+  if ((requiresAuth || requiresAdmin) && !loginUser?.id) {
+    message.warning('请先登录')
+    next(`/user/login?redirect=${encodeURIComponent(to.fullPath)}`)
+    return
+  }
+
+  if (requiresAdmin) {
     if (!loginUser || loginUser.userRole !== 'admin') {
       message.error('没有权限')
-      next(`/user/login?redirect=${to.fullPath}`)
+      next('/')
       return
     }
   }
   next()
+})
+
+router.afterEach((to) => {
+  const title = typeof to.meta.title === 'string' ? `${to.meta.title} - 菜P应用生成` : '菜P应用生成'
+  document.title = title
 })

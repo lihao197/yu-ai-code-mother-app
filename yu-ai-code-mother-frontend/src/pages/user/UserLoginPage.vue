@@ -8,9 +8,7 @@
           <h2 class="title">菜P应用生成-用户登录</h2>
           <div class="desc">不写一行代码，生成完整应用</div>
           <!-- 2. 关闭按钮组件 -->
-          <a-button type="text" shape="circle" class="close-btn" @click="handleClose">
-            <template #icon><CloseOutlined /></template>
-          </a-button>
+          <a-button type="text" shape="circle" class="close-btn" @click="handleClose">×</a-button>
 
           <a-form
             :model="formState"
@@ -47,7 +45,14 @@
             </div>
 
             <a-form-item>
-              <a-button type="primary" html-type="submit" style="width: 100%">登录</a-button>
+              <a-button
+                type="primary"
+                html-type="submit"
+                style="width: 100%"
+                :loading="loading"
+              >
+                登录
+              </a-button>
             </a-form-item>
           </a-form>
         </div>
@@ -58,10 +63,9 @@
 
 <script lang="ts" setup>
 import { reactive, ref } from 'vue'
-import router from '@/router'
+import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { userLogin } from '@/api/userController.ts'
-import { CloseOutlined } from '@ant-design/icons-vue'
+import { login } from '@/api/userController.ts'
 import { useLoginUserStore } from '@/stores/loginUser.ts'
 
 interface FormState {
@@ -72,6 +76,8 @@ interface FormState {
 
 const loading = ref(false) // 控制按钮加载状态，防止重复点击
 const loginUserStore = useLoginUserStore()
+const router = useRouter()
+const route = useRoute()
 
 const formState = reactive<FormState>({
   account: '',
@@ -82,7 +88,7 @@ const handleSubmit = async (values: any) => {
   loading.value = true
   try {
     // 调用后端的登录接口（请替换为你实际的接口地址）
-    const res = await userLogin({
+    const res = await login({
       userAccount: values.account,
       userPassword: values.password,
     })
@@ -93,10 +99,13 @@ const handleSubmit = async (values: any) => {
       loginUserStore.setLoginUser(res.data.data)
 
       // 3. 登录成功，跳转到主页面
-      router.push({
-        path: '/',
-        replace: true, // 替换当前页面，点击返回不会回到登录页。
-      })
+      const redirect =
+        typeof route.query.redirect === 'string' &&
+        route.query.redirect.startsWith('/') &&
+        !route.query.redirect.startsWith('//')
+          ? route.query.redirect
+          : '/'
+      router.replace(redirect)
     } else {
       // 登录失败，留在当前页，弹出错误提示
       message.error(res.data.message || '登录失败，请检查账号密码')
