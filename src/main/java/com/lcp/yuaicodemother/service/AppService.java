@@ -1,9 +1,13 @@
 package com.lcp.yuaicodemother.service;
 
 import com.lcp.yuaicodemother.model.dto.app.AppQueryRequest;
+import com.lcp.yuaicodemother.model.dto.app.AppVersionCompareRequest;
+import com.lcp.yuaicodemother.model.dto.app.AppVersionRollbackRequest;
 import com.lcp.yuaicodemother.model.entity.App;
 import com.lcp.yuaicodemother.model.entity.User;
 import com.lcp.yuaicodemother.model.vo.AppVO;
+import com.lcp.yuaicodemother.model.vo.AppVersionCompareVO;
+import com.lcp.yuaicodemother.model.vo.AppVersionRollbackVO;
 import com.lcp.yuaicodemother.model.vo.UserVO;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
@@ -47,4 +51,10 @@ public interface AppService extends IService<App> {
     QueryWrapper getQueryWrapper(AppQueryRequest appQueryRequest);
 
     String deployApp(User loginUser, Long appId);
+
+    AppVersionCompareVO appVersionCompare(AppVersionCompareRequest versionCompareRequest);
+
+    AppVersionRollbackVO appVersionRollback(AppVersionRollbackRequest versionRollbackRequest);
+
 }
+

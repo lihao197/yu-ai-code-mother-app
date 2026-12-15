@@ -17,6 +17,8 @@ import com.lcp.yuaicodemother.model.entity.App;
 import com.lcp.yuaicodemother.model.entity.User;
 import com.lcp.yuaicodemother.model.enums.CodeGenTypeEnum;
 import com.lcp.yuaicodemother.model.vo.AppVO;
+import com.lcp.yuaicodemother.model.vo.AppVersionCompareVO;
+import com.lcp.yuaicodemother.model.vo.AppVersionRollbackVO;
 import com.lcp.yuaicodemother.service.AppService;
 import com.lcp.yuaicodemother.service.UserService;
 import com.mybatisflex.core.paginate.Page;
@@ -31,8 +33,10 @@ import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 应用 控制层。
@@ -105,6 +109,8 @@ public class AppController {
         app.setAppName(initPrompt.substring(0, Math.min(initPrompt.length(), 12)));
         app.setUserId(loginUser.getId());
         app.setCodeGenType(CodeGenTypeEnum.MULTI_FILE.getValue());
+        app.setLatestVersion(0);
+        app.setCurrentVersion(0);
         boolean result = appService.save(app);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         return ResultUtils.success(app.getId());
@@ -130,6 +136,7 @@ public class AppController {
         app.setId(id);
         app.setAppName(appUpdateRequest.getAppName());
         app.setEditTime(LocalDateTime.now());
+        app.setTags(String.join(",", appUpdateRequest.getTags()));
         boolean result = appService.updateById(app);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
         return ResultUtils.success(true);
@@ -185,6 +192,22 @@ public class AppController {
         return ResultUtils.success(appVOPage);
     }
 
+    @PostMapping("/get/tags")
+    public BaseResponse<List<String>> getAllAppTags() {
+        List<App> appList = appService.list();
+        // 需要保证tag字符串前后都有逗号做分割
+        List<String> tagList = appList.stream()
+                .map(App::getTags)
+                .filter(StrUtil::isNotBlank)
+                // .flatMap(tags -> Arrays.stream(tags.split(",")))
+                .flatMap(tags -> StrUtil.splitTrim(tags, ',', '，').stream())
+                .map(String::trim)
+                .filter(StrUtil::isNotBlank)
+                .distinct() // 可选：全局去重
+                .toList();
+        return ResultUtils.success(tagList);
+    }
+
     /**
      * 分页查询精选的应用列表（支持根据名称查询，每页最多 20 个）
      */
@@ -233,6 +256,7 @@ public class AppController {
         ThrowUtils.throwIf(oldApp == null, ErrorCode.NOT_FOUND_ERROR);
         App app = new App();
         BeanUtil.copyProperties(appAdminUpdateRequest, app);
+        app.setTags(String.join(",", appAdminUpdateRequest.getTags()));
         app.setEditTime(LocalDateTime.now());
         boolean result = appService.updateById(app);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
@@ -275,5 +299,19 @@ public class AppController {
         User loginUser = userService.getLoginUser(request);
         String deployPath = appService.deployApp(loginUser,appDeployRequest.getAppId());
         return ResultUtils.success(deployPath);
+    }
+
+    @PostMapping("/version/compare")
+    public BaseResponse<AppVersionCompareVO> appVersionCompare(@RequestBody AppVersionCompareRequest compareRequest) {
+        ThrowUtils.throwIf(compareRequest == null || compareRequest.getAppId() == null, ErrorCode.PARAMS_ERROR, "参数不能为空");
+        AppVersionCompareVO appVersionCompareVO = appService.appVersionCompare(compareRequest);
+        return ResultUtils.success(appVersionCompareVO);
+    }
+
+    @PostMapping("/version/rollback")
+    public BaseResponse<AppVersionRollbackVO> appVersionRollback(@RequestBody AppVersionRollbackRequest rollbackRequest) {
+        ThrowUtils.throwIf(rollbackRequest == null || rollbackRequest.getAppId() == null, ErrorCode.PARAMS_ERROR, "参数不能为空");
+        AppVersionRollbackVO appVersionRollbackVO = appService.appVersionRollback(rollbackRequest);
+        return ResultUtils.success(appVersionRollbackVO);
     }
 }

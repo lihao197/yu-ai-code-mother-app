@@ -82,6 +82,15 @@ public class App implements Serializable {
     @Column("userId")
     private Long userId;
 
+    @Column("latestVersion")
+    private Integer latestVersion;
+
+    @Column("currentVersion")
+    private Integer currentVersion;
+
+    @Column("tags")
+    private String tags;
+
     /**
      * 编辑时间
      */

@@ -14,6 +14,7 @@ const router = createRouter({
           component: () => import('@/pages/HomePage.vue'),
           meta: {
             title: '首页',
+            fluid: true,
           },
         },
         {

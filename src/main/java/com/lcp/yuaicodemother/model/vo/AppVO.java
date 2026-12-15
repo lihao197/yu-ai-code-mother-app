@@ -1,9 +1,11 @@
 package com.lcp.yuaicodemother.model.vo;
 
+import com.mybatisflex.annotation.Column;
 import lombok.Data;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 public class AppVO implements Serializable {
@@ -48,6 +50,8 @@ public class AppVO implements Serializable {
      */
     private Integer priority;
 
+    private List<String> tags;
+
     /**
      * 创建用户id
      */
@@ -67,6 +71,16 @@ public class AppVO implements Serializable {
      * 应用需要关联的创建用户的脱敏后的信息
      */
     private UserVO user;
+
+    /**
+     * 最新生成版本号
+     */
+    private Integer latestVersion;
+
+    /**
+     * 当前生效版本号
+     */
+    private Integer currentVersion;
 
     private static final long serialVersionUID = 1L;
 }

@@ -3,6 +3,7 @@ package com.lcp.yuaicodemother.model.dto.app;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.util.List;
 
 @Data
 public class AppAdminUpdateRequest implements Serializable {
@@ -26,6 +27,8 @@ public class AppAdminUpdateRequest implements Serializable {
      * 优先级
      */
     private Integer priority;
+
+    private List<String> tags;
 
     private static final long serialVersionUID = 1L;
 }

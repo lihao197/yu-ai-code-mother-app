@@ -1,4 +1,3 @@
-// @ts-ignore
 /* eslint-disable */
 import request from '@/request'
 
@@ -71,21 +70,6 @@ export async function updateAppByAdmin(
   })
 }
 
-/** 此处后端没有提供注释 GET /app/chat/gen/code */
-export async function chatGen(
-  // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
-  params: API.chatGenParams,
-  options?: { [key: string]: any }
-) {
-  return request<API.ServerSentEventString[]>('/app/chat/gen/code', {
-    method: 'GET',
-    params: {
-      ...params,
-    },
-    ...(options || {}),
-  })
-}
-
 /** 此处后端没有提供注释 POST /app/delete */
 export async function deleteApp(body: API.DeleteRequest, options?: { [key: string]: any }) {
   return request<API.BaseResponseBoolean>('/app/delete', {
@@ -125,6 +109,14 @@ export async function getAppVoById(
   })
 }
 
+/** 获取当前数据库中所有已使用的应用标签 */
+export async function getAllAppTags(options?: { [key: string]: any }) {
+  return request<API.BaseResponseStringList>('/app/get/tags', {
+    method: 'POST',
+    ...(options || {}),
+  })
+}
+
 /** 此处后端没有提供注释 POST /app/good/list/page/vo */
 export async function listGoodAppVoByPage(
   body: API.AppQueryRequest,
@@ -155,17 +147,39 @@ export async function listMyAppVoByPage(
   })
 }
 
-/** 此处后端没有提供注释 GET /app/test-sse */
-export async function testSse(options?: { [key: string]: any }) {
-  return request<string[]>('/app/test-sse', {
-    method: 'GET',
+/** 此处后端没有提供注释 POST /app/update */
+export async function updateApp(body: API.AppUpdateRequest, options?: { [key: string]: any }) {
+  return request<API.BaseResponseBoolean>('/app/update', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
     ...(options || {}),
   })
 }
 
-/** 此处后端没有提供注释 POST /app/update */
-export async function updateApp(body: API.AppUpdateRequest, options?: { [key: string]: any }) {
-  return request<API.BaseResponseBoolean>('/app/update', {
+/** 对比两个历史版本的完整代码 */
+export async function compareAppVersions(
+  body: API.AppVersionCompareRequest,
+  options?: { [key: string]: any },
+) {
+  return request<API.BaseResponseAppVersionCompareVO>('/app/version/compare', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
+/** 将应用回退到指定版本 */
+export async function rollbackAppVersion(
+  body: API.AppVersionRollbackRequest,
+  options?: { [key: string]: any },
+) {
+  return request<API.BaseResponseAppVersionRollbackVO>('/app/version/rollback', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

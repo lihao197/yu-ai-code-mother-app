@@ -25,7 +25,13 @@
         >
           已部署版本
         </a>
-        <a-button v-if="canManageApp" @click="openAppEditor">修改应用信息</a-button>
+        <AppDetailPopover
+          :app="appInfo"
+          :can-manage="canManageApp"
+          :disabled="loading"
+          @edit="openAppEditor"
+          @delete="handleDeleteApp"
+        />
         <a-button
           type="primary"
           :loading="deploying"
@@ -110,7 +116,7 @@
               :auto-size="{ minRows: 2, maxRows: 5 }"
               :maxlength="2000"
               :disabled="generating"
-              placeholder="继续描述要修改的内容，Ctrl + Enter 发送"
+              placeholder="请描述你想生成的网站，越详细效果越好哦"
               @keydown.ctrl.enter.prevent="sendCurrentMessage"
               @keydown.meta.enter.prevent="sendCurrentMessage"
             />
@@ -142,17 +148,75 @@
         <div class="preview-toolbar">
           <div class="preview-title">
             <span class="preview-dot"></span>
-            <strong>页面预览</strong>
+            <strong>{{ previewMode === 'code' ? '代码查看' : '页面预览' }}</strong>
+            <span v-if="currentVersion > 0" class="version-badge">
+              V{{ previewMode === 'code' ? activeVersion || currentVersion : currentVersion }}
+            </span>
           </div>
-          <a-space v-if="previewVisible">
-            <a-button size="small" @click="refreshPreview">刷新</a-button>
-            <a-button size="small" type="link" :href="previewUrl" target="_blank">
-              新窗口打开
+
+          <div class="preview-actions">
+            <a-dropdown
+              :trigger="['click']"
+              :disabled="versionCount === 0 || generating || rollingBack"
+            >
+              <a-button size="small" :loading="rollingBack">
+                版本 {{ currentVersion > 0 ? `V${currentVersion}` : '' }} ▾
+              </a-button>
+              <template #overlay>
+                <a-menu class="version-menu" @click="handleVersionMenuClick">
+                  <a-menu-item
+                    v-for="version in versionList"
+                    :key="String(version)"
+                    :disabled="version === currentVersion || !canManageApp || rollingBack"
+                  >
+                    <div class="version-menu-item">
+                      <span>V{{ version }}</span>
+                      <span class="version-tags">
+                        <a-tag v-if="version === latestVersion" color="blue">最新</a-tag>
+                        <a-tag v-if="version === currentVersion" color="green">当前</a-tag>
+                      </span>
+                    </div>
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+
+            <a-button
+              size="small"
+              :disabled="versionCount < 2"
+              :title="versionCount < 2 ? '至少生成两个版本后才能对比' : ''"
+              @click="compareModalOpen = true"
+            >
+              版本对比
             </a-button>
-          </a-space>
+            <a-button
+              size="small"
+              :disabled="versionCount === 0 || generating"
+              @click="toggleViewMode"
+            >
+              {{ previewMode === 'code' ? '查看页面' : '查看代码' }}
+            </a-button>
+            <template v-if="previewMode === 'page' && previewVisible">
+              <a-button size="small" @click="refreshPreview">刷新</a-button>
+              <a-button size="small" type="link" :href="previewUrl" target="_blank">
+                新窗口打开
+              </a-button>
+            </template>
+          </div>
         </div>
 
-        <div v-if="!previewVisible" class="preview-placeholder">
+        <div
+          v-if="previewMode === 'code' && versionCount > 0 && !generating"
+          class="preview-code-wrap"
+        >
+          <VersionCodeView
+            :content="versionCode"
+            :title="`V${activeVersion || currentVersion} 版本代码`"
+            :loading="codeLoading"
+          />
+        </div>
+
+        <div v-else-if="!previewVisible" class="preview-placeholder">
           <div class="preview-placeholder-icon">
             <span></span>
             <span></span>
@@ -188,77 +252,40 @@
       </div>
     </section>
 
-    <a-modal
+    <AppEditModal
       v-model:open="appEditorOpen"
-      title="修改应用信息"
-      :footer="null"
-      :width="560"
-      :destroy-on-close="true"
-    >
-      <a-form
-        ref="appEditorFormRef"
-        layout="vertical"
-        :model="appEditorForm"
-        :rules="appEditorRules"
-      >
-        <a-form-item label="应用名称" name="appName">
-          <a-input
-            v-model:value="appEditorForm.appName"
-            :maxlength="50"
-            show-count
-            placeholder="请输入应用名称"
-          />
-        </a-form-item>
-
-        <template v-if="isAdmin">
-          <a-form-item label="应用封面" name="cover">
-            <a-input
-              v-model:value="appEditorForm.cover"
-              placeholder="请输入封面图片 URL，可为空"
-            />
-          </a-form-item>
-          <a-form-item label="优先级" name="priority">
-            <a-input-number
-              v-model:value="appEditorForm.priority"
-              class="full-width"
-              :min="0"
-              :max="999"
-            />
-            <div class="field-tip">优先级设为 99 后，应用会显示在首页精选列表中。</div>
-          </a-form-item>
-        </template>
-
-        <a-divider />
-        <div class="app-editor-actions">
-          <a-button danger @click="handleDeleteApp">删除应用</a-button>
-          <a-space>
-            <a-button @click="appEditorOpen = false">取消</a-button>
-            <a-button type="primary" :loading="appEditSaving" @click="saveAppInfo">
-              保存修改
-            </a-button>
-          </a-space>
-        </div>
-      </a-form>
-    </a-modal>
+      :app="appInfo"
+      :admin-mode="isAdmin"
+      @saved="handleAppSaved"
+    />
+    <VersionCompareModal
+      v-model:open="compareModalOpen"
+      :app-id="appInfo?.id"
+      :latest-version="latestVersion"
+      :current-version="currentVersion"
+    />
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { message, Modal } from 'ant-design-vue'
-import type { FormInstance } from 'ant-design-vue'
 import {
+  compareAppVersions,
   deleteApp,
   deleteAppByAdmin,
   deployApp,
   getAppVoById,
-  updateApp,
-  updateAppByAdmin,
+  rollbackAppVersion,
 } from '@/api/appController'
 import { streamChatGen } from '@/api/appStream'
+import AppDetailPopover from '@/components/AppDetailPopover.vue'
+import AppEditModal from '@/components/AppEditModal.vue'
 import MarkdownRenderer from '@/components/MarkdownRenderer.vue'
+import VersionCodeView from '@/components/VersionCodeView.vue'
+import VersionCompareModal from '@/components/VersionCompareModal.vue'
 import { useLoginUserStore } from '@/stores/loginUser'
 import {
   GOOD_APP_PRIORITY,
@@ -286,17 +313,16 @@ const generating = ref(false)
 const previewVisible = ref(false)
 const previewLoaded = ref(false)
 const previewKey = ref(0)
+const previewMode = ref<'page' | 'code'>('page')
 const deploying = ref(false)
 const deployedUrl = ref('')
 const messageListRef = ref<HTMLElement>()
 const appEditorOpen = ref(false)
-const appEditSaving = ref(false)
-const appEditorFormRef = ref<FormInstance>()
-const appEditorForm = reactive({
-  appName: '',
-  cover: '',
-  priority: 0 as number | undefined,
-})
+const compareModalOpen = ref(false)
+const rollingBack = ref(false)
+const codeLoading = ref(false)
+const versionCode = ref('')
+const activeVersion = ref(0)
 
 let streamController: AbortController | null = null
 let messageSequence = 0
@@ -314,12 +340,19 @@ const canManageApp = computed(
   () => Boolean(appInfo.value?.id && (isOwner.value || isAdmin.value)),
 )
 const previewUrl = computed(() => getAppPreviewUrl(appInfo.value))
-const appEditorRules = {
-  appName: [
-    { required: true, message: '请输入应用名称', trigger: 'blur' },
-    { max: 50, message: '应用名称不能超过 50 个字符', trigger: 'blur' },
-  ],
-}
+const latestVersion = computed(() => {
+  const latest = Number(appInfo.value?.latestVersion ?? 0)
+  const current = Number(appInfo.value?.currentVersion ?? 0)
+  return Math.max(Number.isFinite(latest) ? latest : 0, Number.isFinite(current) ? current : 0)
+})
+const currentVersion = computed(() => {
+  const current = Number(appInfo.value?.currentVersion ?? 0)
+  return Number.isFinite(current) ? current : 0
+})
+const versionCount = computed(() => latestVersion.value)
+const versionList = computed(() =>
+  Array.from({ length: latestVersion.value }, (_, index) => latestVersion.value - index),
+)
 
 const formatTime = (time?: string) => (time ? dayjs(time).format('YYYY-MM-DD HH:mm') : '未知时间')
 
@@ -341,8 +374,135 @@ const scrollToBottom = async () => {
 }
 
 const refreshPreview = () => {
+  if (previewMode.value === 'code') {
+    loadVersionCode(currentVersion.value)
+    return
+  }
   previewLoaded.value = false
   previewKey.value += 1
+}
+
+const refreshAppMetadata = async (): Promise<void> => {
+  if (!appId.value) {
+    return
+  }
+  try {
+    const response = await getAppVoById({ id: appId.value })
+    if (response.data.code === 0 && response.data.data && appInfo.value) {
+      appInfo.value = {
+        ...appInfo.value,
+        ...response.data.data,
+      }
+      if (currentVersion.value > 0 && activeVersion.value === 0) {
+        activeVersion.value = currentVersion.value
+      }
+    }
+  } catch {
+    // 版本信息刷新失败不影响已经展示的预览
+  }
+}
+
+const loadVersionCode = async (version: number): Promise<void> => {
+  if (!appId.value || !version || codeLoading.value) {
+    return
+  }
+  if (activeVersion.value !== version) {
+    versionCode.value = ''
+  }
+  codeLoading.value = true
+  try {
+    const response = await compareAppVersions({
+      appId: appId.value,
+      version1: version,
+      version2: version,
+    })
+    if (response.data.code !== 0 || !response.data.data) {
+      message.error(response.data.message || '读取版本代码失败')
+      return
+    }
+    activeVersion.value = version
+    versionCode.value = response.data.data.content1 || ''
+  } catch {
+    message.error('读取版本代码失败，请稍后重试')
+  } finally {
+    codeLoading.value = false
+  }
+}
+
+const toggleViewMode = () => {
+  if (previewMode.value === 'code') {
+    previewMode.value = 'page'
+    previewVisible.value = true
+    previewLoaded.value = false
+    previewKey.value += 1
+    return
+  }
+
+  previewMode.value = 'code'
+  activeVersion.value = currentVersion.value
+  loadVersionCode(currentVersion.value)
+}
+
+const rollbackToVersion = async (version: number): Promise<void> => {
+  if (!appId.value || rollingBack.value) {
+    return
+  }
+  rollingBack.value = true
+  try {
+    const response = await rollbackAppVersion({
+      appId: appId.value,
+      currentVersion: currentVersion.value,
+      rollbackVersion: version,
+    })
+    if (response.data.code !== 0 || !response.data.data) {
+      message.error(response.data.message || '版本回退失败')
+      return
+    }
+
+    const rolledVersion = response.data.data.currentVersion ?? version
+    if (appInfo.value) {
+      appInfo.value = {
+        ...appInfo.value,
+        currentVersion: rolledVersion,
+        latestVersion: latestVersion.value,
+      }
+    }
+    activeVersion.value = rolledVersion
+    versionCode.value = response.data.data.rollbackVersionContent || ''
+
+    if (previewMode.value === 'page') {
+      previewVisible.value = true
+      previewLoaded.value = false
+      previewKey.value += 1
+    }
+    message.success(`已回退到 V${rolledVersion}`)
+  } catch {
+    message.error('版本回退失败，请稍后重试')
+  } finally {
+    rollingBack.value = false
+  }
+}
+
+const handleVersionMenuClick = ({ key }: { key: string | number }) => {
+  const version = Number(key)
+  if (
+    !Number.isInteger(version) ||
+    version <= 0 ||
+    version === currentVersion.value ||
+    !canManageApp.value
+  ) {
+    return
+  }
+
+  Modal.confirm({
+    title: '回退应用版本',
+    content: `确定将当前版本 V${currentVersion.value} 回退到 V${version} 吗？回退后页面将展示该历史版本。`,
+    okText: '确认回退',
+    cancelText: '取消',
+    async onOk() {
+      await rollbackToVersion(version)
+    },
+  })
 }
 
 const sendMessage = async (rawMessage: string) => {
@@ -367,6 +527,7 @@ const sendMessage = async (rawMessage: string) => {
   }
   messages.value.push(assistantMessage)
   generating.value = true
+  previewMode.value = 'page'
   previewVisible.value = false
   previewLoaded.value = false
   await scrollToBottom()
@@ -388,6 +549,11 @@ const sendMessage = async (rawMessage: string) => {
           previewKey.value += 1
           message.success('页面生成完成')
           scrollToBottom()
+          void refreshAppMetadata().then(() => {
+            if (currentVersion.value > 0) {
+              activeVersion.value = currentVersion.value
+            }
+          })
         },
       },
       streamController.signal,
@@ -431,6 +597,7 @@ const loadApp = async () => {
       return
     }
     appInfo.value = res.data.data
+    activeVersion.value = currentVersion.value
     if (!isOwner.value || route.query.preview === '1') {
       previewVisible.value = Boolean(previewUrl.value)
       previewKey.value += 1
@@ -482,56 +649,15 @@ const openAppEditor = () => {
   if (!appInfo.value) {
     return
   }
-  appEditorForm.appName = appInfo.value.appName || ''
-  appEditorForm.cover = appInfo.value.cover || ''
-  appEditorForm.priority = appInfo.value.priority ?? 0
   appEditorOpen.value = true
 }
 
-const saveAppInfo = async () => {
-  if (!appInfo.value?.id || appEditSaving.value) {
-    return
-  }
-  try {
-    await appEditorFormRef.value?.validate()
-    appEditSaving.value = true
-    const appName = appEditorForm.appName.trim()
-    const response = isAdmin.value
-      ? await updateAppByAdmin({
-          id: appInfo.value.id,
-          appName,
-          cover: appEditorForm.cover.trim(),
-          priority: appEditorForm.priority ?? 0,
-        })
-      : await updateApp({
-          id: appInfo.value.id,
-          appName,
-        })
-
-    if (response.data.code !== 0) {
-      message.error(response.data.message || '保存失败')
-      return
-    }
-
+const handleAppSaved = (updates: Partial<API.AppVO>) => {
+  if (appInfo.value) {
     appInfo.value = {
       ...appInfo.value,
-      appName,
-      ...(isAdmin.value
-        ? {
-            cover: appEditorForm.cover.trim(),
-            priority: appEditorForm.priority ?? 0,
-          }
-        : {}),
+      ...updates,
     }
-    appEditorOpen.value = false
-    message.success('应用信息已更新')
-  } catch (error) {
-    if (error && typeof error === 'object' && 'errorFields' in error) {
-      return
-    }
-    message.error('保存失败，请稍后重试')
-  } finally {
-    appEditSaving.value = false
   }
 }
 
@@ -554,7 +680,6 @@ const handleDeleteApp = () => {
         message.error(response.data.message || '删除失败')
         return
       }
-      appEditorOpen.value = false
       message.success('应用已删除')
       await router.push('/')
     },
@@ -589,8 +714,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  min-height: 72px;
-  padding: 10px 20px;
+  min-height: 58px;
+  padding: 8px 14px;
   border-bottom: 1px solid #e5e9f1;
   background: #fff;
 }
@@ -651,7 +776,7 @@ onBeforeUnmount(() => {
   display: grid;
   flex: 1;
   min-height: 0;
-  grid-template-columns: minmax(380px, 43%) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
 
 .conversation-panel {
@@ -666,7 +791,7 @@ onBeforeUnmount(() => {
 .message-list {
   flex: 1;
   min-height: 0;
-  padding: 24px 20px;
+  padding: 18px 16px;
   overflow-y: auto;
 }
 
@@ -688,7 +813,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  padding: 20px;
+  padding: 12px;
   text-align: center;
 }
 
@@ -721,7 +846,7 @@ onBeforeUnmount(() => {
 .initial-prompt {
   width: min(100%, 430px);
   padding: 14px 16px;
-  margin-top: 24px;
+  margin-top: 16px;
   text-align: left;
   border: 1px solid #e5e9f1;
   border-radius: 12px;
@@ -743,7 +868,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 
 .message-row--user {
@@ -840,7 +965,7 @@ onBeforeUnmount(() => {
 }
 
 .composer {
-  padding: 14px 16px 16px;
+  padding: 10px 12px 12px;
   border-top: 1px solid #e5e9f1;
   background: #fff;
 }
@@ -864,37 +989,21 @@ onBeforeUnmount(() => {
   font-size: 12px;
 }
 
-.full-width {
-  width: 100%;
-}
-
-.field-tip {
-  margin-top: 6px;
-  color: #98a2b3;
-  font-size: 12px;
-}
-
-.app-editor-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .preview-panel {
   display: flex;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  background: #eef1f6;
+  background: #fff;
 }
 
 .preview-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
-  padding: 0 14px;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 10px;
   border-bottom: 1px solid #dfe4ec;
   background: #f8fafc;
 }
@@ -902,9 +1011,45 @@ onBeforeUnmount(() => {
 .preview-title {
   display: flex;
   align-items: center;
+  flex: none;
   gap: 8px;
   color: #344054;
   font-size: 13px;
+}
+
+.version-badge {
+  padding: 1px 6px;
+  color: #1677ff;
+  font-size: 11px;
+  border-radius: 5px;
+  background: #eaf3ff;
+}
+
+.preview-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.version-menu-item {
+  display: flex;
+  min-width: 128px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.version-tags {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.version-tags :deep(.ant-tag) {
+  margin: 0;
+  font-size: 10px;
+  line-height: 17px;
 }
 
 .preview-dot {
@@ -991,11 +1136,17 @@ onBeforeUnmount(() => {
   position: relative;
   flex: 1;
   min-height: 0;
-  margin: 12px;
+  margin: 0;
   overflow: hidden;
-  border: 1px solid #d9dfe9;
-  border-radius: 10px;
+  border: 0;
+  border-radius: 0;
   background: #fff;
+}
+
+.preview-code-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .preview-frame {
@@ -1079,9 +1230,13 @@ onBeforeUnmount(() => {
     flex-direction: column;
   }
 
-  .app-editor-actions {
-    align-items: stretch;
-    flex-direction: column-reverse;
+  .preview-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .preview-actions {
+    justify-content: flex-start;
   }
 }
 </style>

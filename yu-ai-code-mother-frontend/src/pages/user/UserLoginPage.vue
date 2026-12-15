@@ -84,21 +84,18 @@ const formState = reactive<FormState>({
   password: '',
   remember: true,
 })
-const handleSubmit = async (values: any) => {
+const handleSubmit = async (values: FormState) => {
   loading.value = true
   try {
-    // 调用后端的登录接口（请替换为你实际的接口地址）
     const res = await login({
       userAccount: values.account,
       userPassword: values.password,
     })
 
-    // 假设后端返回 code 为 0 代表成功
     if (res.data.code === 0 && res.data.data) {
       message.success('登录成功！')
       loginUserStore.setLoginUser(res.data.data)
 
-      // 3. 登录成功，跳转到主页面
       const redirect =
         typeof route.query.redirect === 'string' &&
         route.query.redirect.startsWith('/') &&
@@ -107,10 +104,9 @@ const handleSubmit = async (values: any) => {
           : '/'
       router.replace(redirect)
     } else {
-      // 登录失败，留在当前页，弹出错误提示
       message.error(res.data.message || '登录失败，请检查账号密码')
     }
-  } catch (error) {
+  } catch {
     message.error('网络请求失败，请稍后再试')
   } finally {
     loading.value = false
@@ -164,7 +160,7 @@ const handleClose = () => {
 }
 /* 2. 登录卡片：白底、圆角、阴影、限制尺寸 */
 .login-card {
-  position: relative; /* 🔥 关键：给内部的关闭按钮提供定位参照物 */
+  position: relative;
   width: 400px; /* 限制宽度 */
   background-color: #ffffff;
   padding: 40px;

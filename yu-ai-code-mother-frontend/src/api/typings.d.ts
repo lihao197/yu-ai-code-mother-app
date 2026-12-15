@@ -10,6 +10,7 @@ declare namespace API {
     appName?: string
     cover?: string
     priority?: number
+    tags?: string[]
   }
 
   type AppDeployRequest = {
@@ -29,11 +30,40 @@ declare namespace API {
     deployKey?: string
     priority?: number
     userId?: string
+    tag?: string
   }
 
   type AppUpdateRequest = {
     id?: string
     appName?: string
+    tags?: string[]
+  }
+
+  type AppVersionCompareRequest = {
+    appId?: string
+    version1?: number
+    version2?: number
+  }
+
+  type AppVersionRollbackRequest = {
+    appId?: string
+    currentVersion?: number
+    rollbackVersion?: number
+  }
+
+  type AppVersionCompareVO = {
+    appId?: string
+    version1?: string
+    version2?: string
+    content1?: string
+    content2?: string
+  }
+
+  type AppVersionRollbackVO = {
+    appId?: string
+    currentVersion?: number
+    rollbackVersion?: number
+    rollbackVersionContent?: string
   }
 
   type AppVO = {
@@ -48,11 +78,26 @@ declare namespace API {
     userId?: string
     createTime?: string
     updateTime?: string
+    latestVersion?: number
+    currentVersion?: number
+    tags?: string[] | string
     user?: UserVO
   }
 
   type BaseResponseAppVO = {
     data?: AppVO
+    code?: number
+    message?: string
+  }
+
+  type BaseResponseAppVersionCompareVO = {
+    data?: AppVersionCompareVO
+    code?: number
+    message?: string
+  }
+
+  type BaseResponseAppVersionRollbackVO = {
+    data?: AppVersionRollbackVO
     code?: number
     message?: string
   }
@@ -75,6 +120,12 @@ declare namespace API {
     message?: string
   }
 
+  type BaseResponseStringList = {
+    data?: string[]
+    code?: number
+    message?: string
+  }
+
   type BaseResponseObject = {
     data?: Record<string, any>
     code?: number
@@ -93,29 +144,6 @@ declare namespace API {
     message?: string
   }
 
-  type BaseResponseString = {
-    data?: string
-    code?: number
-    message?: string
-  }
-
-  type BaseResponseUser = {
-    data?: User
-    code?: number
-    message?: string
-  }
-
-  type BaseResponseUserVO = {
-    data?: UserVO
-    code?: number
-    message?: string
-  }
-
-  type chatGenParams = {
-    appId: string
-    message?: string
-  }
-
   type DeleteRequest = {
     id?: string
   }
@@ -128,14 +156,6 @@ declare namespace API {
     id: string
   }
 
-  type getUserByIdParams = {
-    id: string
-  }
-
-  type getUserVOByIdParams = {
-    id: string
-  }
-
   type LoginUserVO = {
     id?: string
     userAccount?: string
@@ -145,10 +165,6 @@ declare namespace API {
     userRole?: string
     createTime?: string
     updateTime?: string
-  }
-
-  type modelParams = {
-    message?: string
   }
 
   type PageAppVO = {
@@ -167,22 +183,6 @@ declare namespace API {
     totalPage?: string
     totalRow?: string
     optimizeCountQuery?: boolean
-  }
-
-  type ServerSentEventString = true
-
-  type User = {
-    id?: string
-    userAccount?: string
-    userPassword?: string
-    userName?: string
-    userAvatar?: string
-    userProfile?: string
-    userRole?: string
-    editTime?: string
-    createTime?: string
-    updateTime?: string
-    isDelete?: number
   }
 
   type UserAddRequest = {

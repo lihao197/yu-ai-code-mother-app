@@ -46,32 +46,13 @@
             :rules="rules"
             @finish="handleSubmit"
           >
-            <a-form-item label="应用名称" name="appName">
-              <a-input
-                v-model:value="formState.appName"
-                :maxlength="50"
-                show-count
-                placeholder="请输入应用名称"
-              />
-            </a-form-item>
-
-            <template v-if="adminMode">
-              <a-form-item label="应用封面" name="cover">
-                <a-input
-                  v-model:value="formState.cover"
-                  placeholder="请输入封面图片 URL，可为空"
-                />
-              </a-form-item>
-              <a-form-item label="优先级" name="priority">
-                <a-input-number
-                  v-model:value="formState.priority"
-                  class="full-width"
-                  :min="0"
-                  :max="999"
-                />
-                <div class="field-tip">优先级设为 99 后，应用会显示在首页精选列表中。</div>
-              </a-form-item>
-            </template>
+            <AppEditorFields
+              v-model:app-name="formState.appName"
+              v-model:cover="formState.cover"
+              v-model:priority="formState.priority"
+              v-model:tags="formState.tags"
+              :admin-mode="adminMode"
+            />
 
             <div class="form-actions">
               <a-button type="primary" html-type="submit" :loading="submitting">保存修改</a-button>
@@ -89,6 +70,13 @@
           </div>
           <h2>{{ formState.appName || '未命名应用' }}</h2>
           <p>{{ originalApp?.initPrompt || '暂无初始需求' }}</p>
+          <div class="original-tags">
+            <span>原标签</span>
+            <div v-if="originalTags.length" class="original-tag-list">
+              <a-tag v-for="tag in originalTags" :key="tag" color="blue">{{ tag }}</a-tag>
+            </div>
+            <span v-else class="empty-tags">未设置标签</span>
+          </div>
           <a-descriptions :column="1" size="small" bordered>
             <a-descriptions-item label="应用 ID">{{ originalApp?.id }}</a-descriptions-item>
             <a-descriptions-item label="创建者">
@@ -116,6 +104,8 @@ import {
   updateApp,
   updateAppByAdmin,
 } from '@/api/appController'
+import AppEditorFields from '@/components/AppEditorFields.vue'
+import { normalizeAppTags } from '@/constants/appTags'
 import { useLoginUserStore } from '@/stores/loginUser'
 
 const route = useRoute()
@@ -134,7 +124,10 @@ const formState = reactive({
   appName: '',
   cover: '',
   priority: 0 as number | undefined,
+  tags: [] as string[],
 })
+
+const originalTags = computed(() => normalizeAppTags(originalApp.value?.tags))
 
 const rules = {
   appName: [
@@ -189,6 +182,7 @@ const loadApp = async () => {
     formState.appName = app.appName || ''
     formState.cover = app.cover || ''
     formState.priority = app.priority ?? 0
+    formState.tags = [...normalizeAppTags(app.tags)]
   } catch {
     errorMessage.value = '请检查网络或后端服务是否已经启动'
   } finally {
@@ -208,10 +202,12 @@ const handleSubmit = async () => {
           appName: formState.appName.trim(),
           cover: formState.cover.trim(),
           priority: formState.priority,
+          tags: [...formState.tags],
         })
       : await updateApp({
           id: originalApp.value.id,
           appName: formState.appName.trim(),
+          tags: [...formState.tags],
         })
 
     if (res.data.code !== 0) {
@@ -277,16 +273,6 @@ onMounted(loadApp)
   max-width: 660px;
 }
 
-.full-width {
-  width: 100%;
-}
-
-.field-tip {
-  margin-top: 6px;
-  color: #98a2b3;
-  font-size: 12px;
-}
-
 .form-actions {
   display: flex;
   gap: 10px;
@@ -340,6 +326,37 @@ onMounted(loadApp)
   font-size: 13px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+}
+
+.original-tags {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0 16px;
+  margin-bottom: 16px;
+  border-top: 1px solid #e8edf5;
+  border-bottom: 1px solid #e8edf5;
+}
+
+.original-tags > span:first-child {
+  flex: none;
+  color: #667085;
+  font-size: 13px;
+}
+
+.original-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.original-tag-list :deep(.ant-tag) {
+  margin: 0;
+}
+
+.empty-tags {
+  color: #98a2b3;
+  font-size: 13px;
 }
 
 @media (max-width: 900px) {

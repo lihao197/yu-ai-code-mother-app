@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个人简历 · 张明</title>
+<style>
+  /* ===== 基础变量与重置 ===== */
+  :root{
+    --bg:#f4f6fb;
+    --card:#ffffff;
+    --text:#1f2937;
+    --muted:#6b7280;
+    --accent:#2563eb;
+    --line:#e8ecf3;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    line-height:1.75;
+    padding:28px 16px 48px;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ===== 卡片容器 ===== */
+  .wrap{
+    max-width:840px;
+    margin:0 auto;
+    background:var(--card);
+    border-radius:18px;
+    box-shadow:0 12px 36px rgba(23,43,99,.10);
+    overflow:hidden;
+  }
+
+  /* ===== 头部 ===== */
+  header{
+    background:linear-gradient(135deg,#2563eb 0%,#4f46e5 100%);
+    color:#fff;
+    padding:34px 32px;
+    display:flex;
+    align-items:center;
+    gap:22px;
+    flex-wrap:wrap;
+  }
+  header img{
+    width:92px;height:92px;
+    border-radius:50%;
+    object-fit:cover;
+    border:3px solid rgba(255,255,255,.65);
+    flex:0 0 auto;
+  }
+  header h1{font-size:1.75rem;letter-spacing:1px;}
+  header .role{margin-top:6px;font-size:.98rem;opacity:.95;}
+  header .meta{margin-top:8px;font-size:.85rem;opacity:.85;word-break:break-all;}
+
+  /* ===== 主体内容 ===== */
+  main{padding:8px 32px 36px;}
+  section{padding:24px 0;border-bottom:1px solid var(--line);}
+  section:last-child{border-bottom:none;padding-bottom:8px;}
+  h2{
+    font-size:1.02rem;
+    color:var(--accent);
+    letter-spacing:2px;
+    margin-bottom:12px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  h2::before{
+    content:"";
+    width:6px;height:16px;
+    border-radius:3px;
+    background:var(--accent);
+    display:inline-block;
+  }
+  p{color:#374151;font-size:.95rem;}
+
+  /* ===== 技能 / 兴趣标签 ===== */
+  .tags{list-style:none;display:flex;flex-wrap:wrap;gap:10px;}
+  .tags li{
+    background:#eef3ff;
+    color:#2445a8;
+    font-size:.85rem;
+    padding:6px 14px;
+    border-radius:999px;
+    border:1px solid #dbe4ff;
+    transition:transform .2s ease,background .2s ease;
+  }
+  .tags li:hover{transform:translateY(-2px);background:#dde7ff;}
+
+  /* ===== 经历条目 ===== */
+  .item-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    gap:12px;
+    flex-wrap:wrap;
+    margin-bottom:6px;
+  }
+  .item-head strong{font-size:.98rem;}
+  .item-head span{font-size:.82rem;color:var(--muted);}
+  .item p{color:#4b5563;font-size:.93rem;}
+
+  /* ===== 入场动画 ===== */
+  .reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s ease;}
+  .reveal.visible{opacity:1;transform:none;}
+
+  /* ===== 响应式 ===== */
+  @media (max-width:600px){
+    header{padding:26px 20px;gap:16px;text-align:left;}
+    header img{width:72px;height:72px;}
+    header h1{font-size:1.4rem;}
+    main{padding:4px 20px 28px;}
+    section{padding:20px 0;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .reveal{opacity:1;transform:none;transition:none;}
+  }
+</style>
+</head>
+<body>
+
+  <div class="wrap">
+    <!-- 头部：基本信息 -->
+    <header>
+      <img src="https://picsum.photos/200/200" alt="个人头像">
+      <div>
+        <h1>张明</h1>
+        <p class="role">Java 后端工程师 · 全栈经验 · 3 年 ZTE 研发</p>
+        <p class="meta">zhangming@example.com ｜ 138-0000-0000 ｜ 深圳</p>
+      </div>
+    </header>
+
+    <main>
+      <!-- 简介 -->
+      <section class="reveal">
+        <h2>个人简介</h2>
+        <p>中南大学（CSU）机械工程硕士，3 年 ZTE 研发经验。熟悉 Java 服务端开发，同时具备前端页面开发与数据库设计能力，擅长 SQL 性能优化。目前正系统学习 AI 应用开发。</p>
+      </section>
+
+      <!-- 技能 -->
+      <section class="reveal">
+        <h2>技能标签</h2>
+        <ul class="tags">
+          <li>Java</li>
+          <li>Spring Boot</li>
+          <li>前端 HTML / CSS / JS</li>
+          <li>数据库设计</li>
+          <li>SQL 性能优化</li>
+          <li>AI 应用开发（学习中）</li>
+        </ul>
+      </section>
+
+      <!-- 工作经历 -->
+      <section class="reveal">
+        <h2>工作经历</h2>
+        <div class="item">
+          <div class="item-head"><strong>中兴通讯（ZTE）</strong><span>2021 – 2024</span></div>
+          <p>负责 Java 服务端模块开发与接口设计，参与部分前端页面实现；完成数据库表结构设计与慢 SQL 调优，显著提升系统查询效率与稳定性。</p>
+        </div>
+      </section>
+
+      <!-- 教育背景 -->
+      <section class="reveal">
+        <h2>教育背景</h2>
+        <div class="item">
+          <div class="item-head"><strong>中南大学（CSU）</strong><span>硕士 · 机械工程</span></div>
+        </div>
+      </section>
+
+      <!-- 兴趣与近况 -->
+      <section class="reveal">
+        <h2>兴趣与近况</h2>
+        <ul class="tags">
+          <li>🏀 篮球</li>
+          <li>✈️ 旅游</li>
+          <li>🤖 AI 应用开发</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+<script>
+  /* 滚动到视口时淡入显示各区块 */
+  (function () {
+    var items = document.querySelectorAll('.reveal');
+
+    // 不支持 IntersectionObserver 时直接全部显示
+    if (!('IntersectionObserver' in window)) {
+      items.forEach(function (el) { el.classList.add('visible'); });
+      return;
+    }
+
+    var observer = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.15 });
+
+    items.forEach(function (el) { observer.observe(el); });
+  })();
+</script>
+</body>
+</html>

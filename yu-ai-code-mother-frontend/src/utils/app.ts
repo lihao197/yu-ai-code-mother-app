@@ -2,11 +2,24 @@ import { API_BASE_URL } from '@/request'
 
 export const GOOD_APP_PRIORITY = 99
 
+const DEPLOY_BASE_URL = (import.meta.env.VITE_DEPLOY_BASE_URL || 'http://localhost').replace(
+  /\/$/,
+  '',
+)
+
 export function getAppPreviewUrl(app?: API.AppVO): string {
-  if (!app?.id || !app.codeGenType) {
+  if (!app?.id) {
     return ''
   }
-  return `${API_BASE_URL}/static/${encodeURIComponent(`${app.codeGenType}_${app.id}`)}/`
+  return `${API_BASE_URL}/static/${encodeURIComponent(app.id)}/`
+}
+
+export function getAppDeployUrl(app?: API.AppVO): string {
+  const deployKey = app?.deployKey?.trim()
+  if (!deployKey) {
+    return ''
+  }
+  return `${DEPLOY_BASE_URL}/${encodeURIComponent(deployKey)}`
 }
 
 export function resolveDeployUrl(value: unknown): string {

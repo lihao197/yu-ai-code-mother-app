@@ -19,13 +19,19 @@
             </a-form-item>
           </a-col>
           <a-col :xs="24" :sm="12" :lg="6">
-            <a-form-item label="用户 ID">
-              <a-input
-                v-model:value="searchParams.userId"
-                inputmode="numeric"
+            <a-form-item label="应用标签">
+              <a-select
+                v-model:value="searchParams.tag"
                 allow-clear
-                placeholder="请输入完整用户 ID"
-              />
+                show-search
+                :options="tagSelectOptions"
+                placeholder="请选择标签"
+                @change="doSearch"
+              >
+                <template #notFoundContent>
+                  <span>暂无可选标签</span>
+                </template>
+              </a-select>
             </a-form-item>
           </a-col>
           <a-col :xs="24" :sm="12" :lg="6">
@@ -43,6 +49,16 @@
         <a-collapse v-model:activeKey="advancedActiveKeys" ghost class="filter-collapse">
           <a-collapse-panel key="advanced" header="更多筛选条件">
             <a-row :gutter="[16, 0]">
+              <a-col :xs="24" :sm="12" :lg="6">
+                <a-form-item label="用户 ID">
+                  <a-input
+                    v-model:value="searchParams.userId"
+                    inputmode="numeric"
+                    allow-clear
+                    placeholder="请输入完整用户 ID"
+                  />
+                </a-form-item>
+              </a-col>
               <a-col :xs="24" :sm="12" :lg="6">
                 <a-form-item label="生成类型">
                   <a-input
@@ -104,7 +120,7 @@
         :data-source="dataList"
         :pagination="pagination"
         :loading="loading"
-        :scroll="{ x: 1280 }"
+        :scroll="{ x: 1450 }"
         row-key="id"
         @change="handleTableChange"
       >
@@ -125,6 +141,22 @@
             <a-tooltip :title="record.initPrompt">
               <div class="prompt-cell">{{ record.initPrompt || '-' }}</div>
             </a-tooltip>
+          </template>
+
+          <template v-else-if="column.dataIndex === 'tags'">
+            <div v-if="getAppTags(record).length" class="tags-cell">
+              <a-tag
+                v-for="tag in getAppTags(record).slice(0, 3)"
+                :key="tag"
+                color="blue"
+              >
+                {{ tag }}
+              </a-tag>
+              <span v-if="getAppTags(record).length > 3" class="more-tags">
+                +{{ getAppTags(record).length - 3 }}
+              </span>
+            </div>
+            <span v-else>-</span>
           </template>
 
           <template v-else-if="column.dataIndex === 'user'">
@@ -180,6 +212,7 @@ import type { TablePaginationConfig } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import {
   deleteAppByAdmin,
+  getAllAppTags,
   listAppVoByPageByAdmin,
   updateAppByAdmin,
 } from '@/api/appController'
@@ -188,12 +221,15 @@ import {
   getAppDisplayName,
   getAppInitial,
 } from '@/utils/app'
+import { normalizeAppTags, normalizeTagOptions } from '@/constants/appTags'
+import { hydrateMissingAppTags } from '@/utils/appTagHydration'
 
 const router = useRouter()
 const loading = ref(false)
 const dataList = ref<API.AppVO[]>([])
 const total = ref(0)
 const advancedActiveKeys = ref<string[]>([])
+const availableTags = ref<string[]>([])
 
 const defaultSearch = {
   pageNum: 1,
@@ -202,6 +238,7 @@ const defaultSearch = {
   sortOrder: 'descend',
   id: undefined as string | undefined,
   appName: '',
+  tag: '',
   cover: '',
   initPrompt: '',
   codeGenType: '',
@@ -214,6 +251,7 @@ const searchParams = reactive<API.AppQueryRequest>({ ...defaultSearch })
 const columns = [
   { title: 'ID', dataIndex: 'id', width: 90 },
   { title: '应用', dataIndex: 'appName', width: 230 },
+  { title: '标签', dataIndex: 'tags', width: 190 },
   { title: '初始需求', dataIndex: 'initPrompt', width: 260 },
   { title: '创建者', dataIndex: 'user', width: 150 },
   { title: '优先级', dataIndex: 'priority', width: 110 },
@@ -232,6 +270,24 @@ const pagination = computed(() => ({
 }))
 
 const formatTime = (time?: string) => (time ? dayjs(time).format('YYYY-MM-DD HH:mm:ss') : '-')
+const getAppTags = (record: API.AppVO) => normalizeAppTags(record.tags)
+const tagSelectOptions = computed(() =>
+  availableTags.value.map((tag) => ({
+    label: tag,
+    value: tag,
+  })),
+)
+
+const loadAvailableTags = async () => {
+  try {
+    const response = await getAllAppTags()
+    if (response.data.code === 0) {
+      availableTags.value = normalizeTagOptions(response.data.data)
+    }
+  } catch {
+    availableTags.value = []
+  }
+}
 
 const fetchData = async () => {
   loading.value = true
@@ -243,9 +299,15 @@ const fetchData = async () => {
     if (!params.userId) {
       delete params.userId
     }
+    if (!params.tag?.trim()) {
+      delete params.tag
+    } else {
+      params.tag = params.tag.trim()
+    }
     const res = await listAppVoByPageByAdmin(params)
     if (res.data.code === 0 && res.data.data) {
       dataList.value = res.data.data.records || []
+      await hydrateMissingAppTags(dataList.value)
       total.value = Number(res.data.data.totalRow) || 0
     } else {
       message.error(res.data.message || '获取应用列表失败')
@@ -289,6 +351,7 @@ const featureApp = (record: API.AppVO) => {
         appName: record.appName,
         cover: record.cover,
         priority: GOOD_APP_PRIORITY,
+        tags: normalizeAppTags(record.tags),
       })
       if (res.data.code !== 0) {
         message.error(res.data.message || '设置失败')
@@ -312,6 +375,7 @@ const unfeatureApp = (record: API.AppVO) => {
         appName: record.appName,
         cover: record.cover,
         priority: 0,
+        tags: normalizeAppTags(record.tags),
       })
       if (res.data.code !== 0) {
         message.error(res.data.message || '取消精选失败')
@@ -345,7 +409,10 @@ const deleteAppItem = (record: API.AppVO) => {
   })
 }
 
-onMounted(fetchData)
+onMounted(() => {
+  loadAvailableTags()
+  fetchData()
+})
 </script>
 
 <style scoped>
@@ -435,6 +502,22 @@ onMounted(fetchData)
   color: #667085;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.tags-cell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tags-cell :deep(.ant-tag) {
+  margin: 0;
+}
+
+.more-tags {
+  color: #98a2b3;
+  font-size: 12px;
 }
 
 .user-cell span {

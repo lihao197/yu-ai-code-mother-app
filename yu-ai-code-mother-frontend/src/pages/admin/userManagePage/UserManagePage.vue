@@ -100,9 +100,8 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
 import { message, Modal } from 'ant-design-vue'
-import type { TablePaginationConfig } from 'ant-design-vue'
+import type { FormInstance, TablePaginationConfig } from 'ant-design-vue'
 import dayjs from 'dayjs'
-// 🔴 这里的 API 请替换为你实际生成的接口文件路径
 import { listUserVoByPage, addUser, updateUser, deleteUser } from '@/api/userController'
 
 // ================= 1. 表格定义 & 数据获取 =================
@@ -132,14 +131,13 @@ const pagination = computed(() => ({
   pageSize: searchParams.pageSize ?? 10,
   total: total.value,
   showSizeChanger: true,
-  showTotal: (total: any) => `共 ${total} 条`,
+  showTotal: (count: number) => `共 ${count} 条`,
 }))
 
 // 获取数据
 const fetchData = async () => {
   loading.value = true
   try {
-    // 🔴 替换为真实的请求参数和返回格式处理
     const res = await listUserVoByPage({
       ...searchParams,
     })
@@ -149,7 +147,7 @@ const fetchData = async () => {
     } else {
       message.error(res.data.message || '获取数据失败')
     }
-  } catch (error) {
+  } catch {
     message.error('网络异常')
   } finally {
     loading.value = false
@@ -170,7 +168,7 @@ const resetSearch = () => {
 }
 
 // 翻页
-const handleTableChange = (page: any) => {
+const handleTableChange = (page: TablePaginationConfig) => {
   // pagination 只是 searchParams 的“镜像”
   // 不要去改 pagination！去改 searchParams！
   searchParams.pageNum = page.current ?? 1
@@ -188,9 +186,18 @@ const formatTime = (time?: string) => {
 const modalVisible = ref(false)
 const isEdit = ref(false)
 const submitLoading = ref(false)
-const formRef = ref()
+const formRef = ref<FormInstance>()
 
-const defaultFormState = {
+interface UserFormState {
+  id?: string
+  userAccount: string
+  userPassword: string
+  userName: string
+  userAvatar: string
+  userRole: string
+}
+
+const defaultFormState: UserFormState = {
   id: undefined,
   userAccount: '',
   userPassword: '',
@@ -198,7 +205,7 @@ const defaultFormState = {
   userAvatar: '',
   userRole: 'user',
 }
-const formState = reactive<any>({ ...defaultFormState })
+const formState = reactive<UserFormState>({ ...defaultFormState })
 
 const rules = {
   userAccount: [{ required: true, message: '请输入账号', trigger: 'blur' }],
@@ -214,7 +221,7 @@ const openCreateModal = () => {
 }
 
 // 打开编辑
-const openEditModal = (record: any) => {
+const openEditModal = (record: API.UserVO) => {
   isEdit.value = true
   Object.assign(formState, record)
   modalVisible.value = true
@@ -223,14 +230,14 @@ const openEditModal = (record: any) => {
 // 提交表单
 const handleModalOk = async () => {
   try {
-    await formRef.value.validate()
+    await formRef.value?.validate()
     submitLoading.value = true
 
     let res
     if (isEdit.value) {
-      res = await updateUser({ ...formState }) // 🔴 替换为你的 API
+      res = await updateUser({ ...formState })
     } else {
-      res = await addUser({ ...formState }) // 🔴 替换为你的 API
+      res = await addUser({ ...formState })
     }
 
     if (res.data.code === 0) {
@@ -240,8 +247,8 @@ const handleModalOk = async () => {
     } else {
       message.error(res.data.message || '操作失败')
     }
-  } catch (error: any) {
-    if (error?.errorFields) return // 表单校验失败
+  } catch (error) {
+    if (error && typeof error === 'object' && 'errorFields' in error) return
     message.error('请求异常')
   } finally {
     submitLoading.value = false
@@ -249,7 +256,7 @@ const handleModalOk = async () => {
 }
 
 // 删除用户
-const handleDelete = (record: any) => {
+const handleDelete = (record: API.UserVO) => {
   Modal.confirm({
     title: '确认删除',
     content: `确定要删除用户 "${record.userName || record.userAccount}" 吗？此操作不可恢复。`,
@@ -258,7 +265,6 @@ const handleDelete = (record: any) => {
     okType: 'danger',
     async onOk() {
       try {
-        // 🔴 替换为你的 API
         const res = await deleteUser({ id: record.id })
         if (res.data.code === 0) {
           message.success('删除成功')
@@ -266,7 +272,7 @@ const handleDelete = (record: any) => {
         } else {
           message.error(res.data.message || '删除失败')
         }
-      } catch (error) {
+      } catch {
         message.error('请求异常')
       }
     },

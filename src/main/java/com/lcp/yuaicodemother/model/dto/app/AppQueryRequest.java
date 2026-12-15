@@ -46,6 +46,11 @@ public class AppQueryRequest extends PageRequest implements Serializable {
     private Integer priority;
 
     /**
+     * 标签
+     */
+    private String tag;
+
+    /**
      * 创建用户id
      */
     private Long userId;

@@ -68,7 +68,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { type MenuProps, message, Modal } from 'ant-design-vue'
-import { deregisterUser, getCurrentUser, logout } from '@/api/userController.ts'
+import { deregisterUser, logout } from '@/api/userController.ts'
 import { useLoginUserStore } from '@/stores/loginUser.ts'
 
 const router = useRouter()
@@ -85,7 +85,7 @@ const goToRegister = () => {
 // 当前选中菜单
 const selectedKeys = ref<string[]>(['/'])
 // 监听路由变化，更新当前选中菜单
-router.afterEach((to, from, next) => {
+router.afterEach((to) => {
   selectedKeys.value = [to.path]
 })
 
@@ -117,7 +117,7 @@ const filterMenu = (menus = [] as MenuProps['items']) => {
         return false
       }
     }
-    return true;
+    return true
   })
 }
 

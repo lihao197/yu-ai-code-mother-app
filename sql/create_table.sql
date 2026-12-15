@@ -53,3 +53,7 @@ create table app
     INDEX idx_userId (userId)            -- 提升基于用户 ID 的查询性能
 ) comment '应用' collate = utf8mb4_unicode_ci;
 
+
+ALTER TABLE app
+    ADD COLUMN latestVersion int NOT NULL DEFAULT 0 COMMENT '最新生成版本号',
+    ADD COLUMN currentVersion int NOT NULL DEFAULT 0 COMMENT '当前生效版本号';

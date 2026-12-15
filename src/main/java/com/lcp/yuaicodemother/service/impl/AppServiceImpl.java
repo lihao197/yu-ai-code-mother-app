@@ -11,10 +11,14 @@ import com.lcp.yuaicodemother.exception.ErrorCode;
 import com.lcp.yuaicodemother.exception.ThrowUtils;
 import com.lcp.yuaicodemother.mapper.LcpAppMapper;
 import com.lcp.yuaicodemother.model.dto.app.AppQueryRequest;
+import com.lcp.yuaicodemother.model.dto.app.AppVersionCompareRequest;
+import com.lcp.yuaicodemother.model.dto.app.AppVersionRollbackRequest;
 import com.lcp.yuaicodemother.model.entity.App;
 import com.lcp.yuaicodemother.model.entity.User;
 import com.lcp.yuaicodemother.model.enums.CodeGenTypeEnum;
 import com.lcp.yuaicodemother.model.vo.AppVO;
+import com.lcp.yuaicodemother.model.vo.AppVersionCompareVO;
+import com.lcp.yuaicodemother.model.vo.AppVersionRollbackVO;
 import com.lcp.yuaicodemother.model.vo.UserVO;
 import com.lcp.yuaicodemother.service.AppService;
 import com.lcp.yuaicodemother.service.UserService;
@@ -54,7 +58,7 @@ public class AppServiceImpl extends ServiceImpl<LcpAppMapper, App> implements Ap
         // AI生成代码
         CodeGenTypeEnum codeGenTypeEnum = CodeGenTypeEnum.getEnumByValue(app.getCodeGenType());
         ThrowUtils.throwIf(null == codeGenTypeEnum, ErrorCode.PARAMS_ERROR, appId + " CodeGenTypeEnum 为空");
-        return aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenTypeEnum, appId);
+        return aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenTypeEnum, app);
     }
 
     @Override
@@ -64,6 +68,7 @@ public class AppServiceImpl extends ServiceImpl<LcpAppMapper, App> implements Ap
         }
         AppVO appVO = new AppVO();
         BeanUtils.copyProperties(app, appVO);
+        appVO.setTags(StrUtil.splitTrim(app.getTags(), ','));
         Long userId = app.getUserId();
         if (userId != null) {
             User user = userService.getById(userId);
@@ -82,6 +87,7 @@ public class AppServiceImpl extends ServiceImpl<LcpAppMapper, App> implements Ap
         return appList.stream().map(app -> {
             AppVO appVO = getAppVO(app);
             appVO.setUser(userVO);
+            appVO.setTags(StrUtil.splitTrim(app.getTags(), ','));
             return appVO;
         }).collect(Collectors.toList());
     }
@@ -101,6 +107,7 @@ public class AppServiceImpl extends ServiceImpl<LcpAppMapper, App> implements Ap
         return appList.stream().map(app -> {
             AppVO appVO = new AppVO();
             BeanUtils.copyProperties(app, appVO);
+            appVO.setTags(StrUtil.splitTrim(app.getTags(), ','));
             Long userId = app.getUserId();
             if (userId != null && userIdUserListMap.containsKey(userId)) {
                 appVO.setUser(userIdUserListMap.get(userId));
@@ -112,7 +119,9 @@ public class AppServiceImpl extends ServiceImpl<LcpAppMapper, App> implements Ap
     @Override
     public QueryWrapper getQueryWrapper(AppQueryRequest appQueryRequest) {
         ThrowUtils.throwIf(appQueryRequest == null, ErrorCode.PARAMS_ERROR, "请求参数为空");
-        return QueryWrapper.create()
+        List<String> tags = StrUtil.splitTrim(appQueryRequest.getTag(), ",");
+
+        QueryWrapper queryWrapper = QueryWrapper.create()
                 .eq("id", appQueryRequest.getId(), appQueryRequest.getId() != null)
                 .like("appName", appQueryRequest.getAppName(), StrUtil.isNotBlank(appQueryRequest.getAppName()))
                 .like("cover", appQueryRequest.getCover(), StrUtil.isNotBlank(appQueryRequest.getCover()))
@@ -122,6 +131,14 @@ public class AppServiceImpl extends ServiceImpl<LcpAppMapper, App> implements Ap
                 .eq("priority", appQueryRequest.getPriority(), appQueryRequest.getPriority() != null)
                 .eq("userId", appQueryRequest.getUserId(), appQueryRequest.getUserId() != null)
                 .orderBy(appQueryRequest.getSortField(), "ascend".equals(appQueryRequest.getSortOrder()));
+
+        if (CollUtil.isNotEmpty(tags)) {
+            for (String tag : tags) {
+                queryWrapper.and("FIND_IN_SET(?, tags) > 0", tag);
+            }
+        }
+        return queryWrapper;
+
     }
 
     @Override
@@ -140,15 +157,21 @@ public class AppServiceImpl extends ServiceImpl<LcpAppMapper, App> implements Ap
         String codeGenType = app.getCodeGenType();
         String sourceDirName = codeGenType + "_" + appId;
         String sourceDirPath = AppConstant.CODE_GENERATE_ROOT_DIR + File.separator + sourceDirName;
+        Integer currentVersion = app.getCurrentVersion();
+        if (currentVersion != null && currentVersion > 0) {
+            sourceDirPath = sourceDirPath + File.separator + "V" + currentVersion;
+        }
         File sourceDir = new File(sourceDirPath);
         // 判断目录是否存在 是否为目录
         ThrowUtils.throwIf(!FileUtil.exist(sourceDir) || !FileUtil.isDirectory(sourceDir), ErrorCode.PARAMS_ERROR, "应用源码不存在");
         // 复制文件夹到部署目录下
         String targetDirPath = AppConstant.CODE_DEPLOY_ROOT_DIR + File.separator + deployKey;
         try{
+            File targetDir = new File(AppConstant.CODE_DEPLOY_ROOT_DIR, deployKey);
+            FileUtil.clean(targetDir);
             // 创建目标文件夹
-            FileUtil.mkdir(targetDirPath);
-            FileUtil.copyContent(sourceDir, new File(targetDirPath), true);
+            FileUtil.mkdir(targetDir);
+            FileUtil.copyContent(sourceDir, targetDir, true);
         } catch (Exception e) {
             throw new BusinessException(ErrorCode.OPERATION_ERROR, "部署应用失败：" + e.getMessage());
         }
@@ -161,5 +184,65 @@ public class AppServiceImpl extends ServiceImpl<LcpAppMapper, App> implements Ap
         this.updateById(updateApp);
         // 生成可访问的路径并返回
         return String.format("%s/%s",AppConstant.CODE_DEPLOY_HOST, deployKey);
+    }
+
+    private static final List<String> TARGET_FILE_NAMES = List.of("index.html", "script.js", "style.css");
+
+    /**
+     * 对比不同版本的app文件内容
+     * @param compareRequest
+     * @return
+     */
+    @Override
+    public AppVersionCompareVO appVersionCompare(AppVersionCompareRequest compareRequest) {
+        AppVersionCompareVO appVersionCompareVO = new AppVersionCompareVO();
+        long appId = compareRequest.getAppId();
+        App app = this.getById(appId);
+        String dirPath = FileUtil.file(
+                AppConstant.CODE_GENERATE_ROOT_DIR, app.getCodeGenType() + "_" + appId
+        ).getPath();
+
+        // 两个版本，各一行搞定
+        appVersionCompareVO.setContent1(loadVersionContent(dirPath, compareRequest.getVersion1()));
+        appVersionCompareVO.setContent2(loadVersionContent(dirPath, compareRequest.getVersion2()));
+        return appVersionCompareVO;
+    }
+
+    @Override
+    public AppVersionRollbackVO appVersionRollback(AppVersionRollbackRequest rollbackRequest) {
+        Long appId = rollbackRequest.getAppId();
+        // 更新数据库当前版本号
+        App app = this.getById(appId);
+        ThrowUtils.throwIf(null == app || null == app.getId(), ErrorCode.SYSTEM_ERROR, "应用不存在");
+        app.setCurrentVersion(rollbackRequest.getRollbackVersion());
+        this.updateById(app);
+        // 读取旧版本文件
+        AppVersionRollbackVO rollbackVO = new AppVersionRollbackVO();
+        rollbackVO.setCurrentVersion(rollbackRequest.getRollbackVersion());
+        String dirPath = FileUtil.file(
+                AppConstant.CODE_GENERATE_ROOT_DIR, app.getCodeGenType() + "_" + appId
+        ).getPath();
+        rollbackVO.setRollbackVersionContent(loadVersionContent(dirPath, rollbackRequest.getRollbackVersion()));
+
+        return rollbackVO;
+    }
+
+    /**
+     * 获取指定版本的文件内容
+     * @param dirPath
+     * @param version
+     * @return
+     */
+    private String loadVersionContent(String dirPath, Integer version) {
+        File versionDir = FileUtil.file(dirPath, "V" + version);
+        // isDirectory 本身对不存在的文件返回 false，不必再额外 exist 判断
+        ThrowUtils.throwIf(!FileUtil.isDirectory(versionDir),
+                ErrorCode.PARAMS_ERROR, "V" + version + "版本应用源码不存在");
+
+        return TARGET_FILE_NAMES.stream()
+                .map(name -> FileUtil.file(versionDir, name))
+                .filter(FileUtil::exist)
+                .map(FileUtil::readUtf8String)
+                .collect(Collectors.joining());
     }
 }

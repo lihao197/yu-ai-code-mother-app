@@ -26,6 +26,11 @@
       </div>
       <p class="app-prompt" :title="app.initPrompt">{{ app.initPrompt || '暂无应用介绍' }}</p>
 
+      <div class="app-tags">
+        <a-tag v-if="primaryTag" color="blue">{{ primaryTag }}</a-tag>
+        <a-tag v-else>未分类</a-tag>
+      </div>
+
       <div class="app-meta">
         <div class="creator">
           <a-avatar :size="24" :src="app.user?.userAvatar">
@@ -36,18 +41,22 @@
         <span class="time">{{ formatTime(app.createTime) }}</span>
       </div>
 
-      <div v-if="owned" class="app-actions" @click.stop @keydown.stop>
-        <a-button html-type="button" size="small" @click.stop="handleEdit">编辑</a-button>
-        <a-button html-type="button" size="small" danger @click.stop="handleDelete">
-          删除
-        </a-button>
+      <div class="app-actions" @click.stop @keydown.stop>
         <a-button
           html-type="button"
           size="small"
           type="primary"
           @click.stop="handleOpen"
         >
-          打开
+          查看对话
+        </a-button>
+        <a-button
+          v-if="app.deployKey?.trim()"
+          html-type="button"
+          size="small"
+          @click.stop="handleViewWork"
+        >
+          查看作品
         </a-button>
       </div>
     </div>
@@ -55,34 +64,35 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import dayjs from 'dayjs'
 import {
   GOOD_APP_PRIORITY,
   getAppDisplayName,
   getAppInitial,
 } from '@/utils/app'
+import { normalizeAppTags } from '@/constants/appTags'
 
 const props = defineProps<{
   app: API.AppVO
-  owned?: boolean
 }>()
 
 const emit = defineEmits<{
   open: [app: API.AppVO]
-  edit: [app: API.AppVO]
-  delete: [app: API.AppVO]
+  view: [app: API.AppVO]
 }>()
+
+const appTags = computed(() => normalizeAppTags(props.app.tags))
+const primaryTag = computed(() => appTags.value[0] || '')
 
 const handleOpen = () => {
   emit('open', props.app)
 }
 
-const handleEdit = () => {
-  emit('edit', props.app)
-}
-
-const handleDelete = () => {
-  emit('delete', props.app)
+const handleViewWork = () => {
+  if (props.app.deployKey) {
+    emit('view', props.app)
+  }
 }
 
 const formatTime = (time?: string) => (time ? dayjs(time).format('YYYY-MM-DD') : '刚刚创建')
@@ -216,6 +226,21 @@ const formatTime = (time?: string) => (time ? dayjs(time).format('YYYY-MM-DD') :
   -webkit-line-clamp: 2;
 }
 
+.app-tags {
+  display: flex;
+  min-height: 22px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: -4px 0 12px;
+}
+
+.app-tags :deep(.ant-tag) {
+  margin: 0;
+  font-size: 11px;
+  line-height: 19px;
+}
+
 .app-meta {
   display: flex;
   align-items: center;
@@ -252,5 +277,26 @@ const formatTime = (time?: string) => (time ? dayjs(time).format('YYYY-MM-DD') :
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.app-card:hover .app-actions,
+.app-card:focus-within .app-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+@media (hover: none) {
+  .app-actions {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
 }
 </style>

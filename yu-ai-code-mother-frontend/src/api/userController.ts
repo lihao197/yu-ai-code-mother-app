@@ -1,4 +1,3 @@
-// @ts-ignore
 /* eslint-disable */
 import request from '@/request'
 
@@ -34,40 +33,10 @@ export async function deregisterUser(options?: { [key: string]: any }) {
   })
 }
 
-/** 此处后端没有提供注释 GET /user/get */
-export async function getUserById(
-  // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
-  params: API.getUserByIdParams,
-  options?: { [key: string]: any }
-) {
-  return request<API.BaseResponseUser>('/user/get', {
-    method: 'GET',
-    params: {
-      ...params,
-    },
-    ...(options || {}),
-  })
-}
-
 /** 此处后端没有提供注释 GET /user/get/login */
 export async function getCurrentUser(options?: { [key: string]: any }) {
   return request<API.BaseResponseLoginUserVO>('/user/get/login', {
     method: 'GET',
-    ...(options || {}),
-  })
-}
-
-/** 此处后端没有提供注释 GET /user/get/vo */
-export async function getUserVoById(
-  // 叠加生成的Param类型 (非body参数swagger默认没有生成对象)
-  params: API.getUserVOByIdParams,
-  options?: { [key: string]: any }
-) {
-  return request<API.BaseResponseUserVO>('/user/get/vo', {
-    method: 'GET',
-    params: {
-      ...params,
-    },
     ...(options || {}),
   })
 }
